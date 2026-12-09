@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XOXO – Tic Tac Toe</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --cell: #273449;
+    --cell-hover: #31415c;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --x: #38bdf8;
+    --o: #f472b6;
+    --win: #facc15;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at top, #1e293b, var(--bg) 70%);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: var(--text);
+    padding: 20px;
+  }
+  .game {
+    width: 100%;
+    max-width: 400px;
+    text-align: center;
+  }
+  h1 {
+    font-size: 2.4rem;
+    letter-spacing: 6px;
+    margin-bottom: 18px;
+  }
+  h1 .x { color: var(--x); }
+  h1 .o { color: var(--o); }
+
+  .modes {
+    display: flex;
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 4px;
+    margin-bottom: 16px;
+  }
+  .modes button {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    padding: 10px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+  .modes button.active {
+    background: var(--cell-hover);
+    color: var(--text);
+  }
+
+  .scores {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .score {
+    flex: 1;
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 10px 6px;
+    border-bottom: 3px solid transparent;
+    transition: 0.2s;
+  }
+  .score.turn-x { border-color: var(--x); }
+  .score.turn-o { border-color: var(--o); }
+  .score .label { font-size: 0.8rem; color: var(--muted); }
+  .score .value { font-size: 1.5rem; font-weight: 700; }
+  .score.px .value { color: var(--x); }
+  .score.po .value { color: var(--o); }
+
+  .status {
+    min-height: 28px;
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 14px;
+  }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    aspect-ratio: 1;
+    margin-bottom: 18px;
+  }
+  .cell {
+    background: var(--cell);
+    border: none;
+    border-radius: 14px;
+    font-size: clamp(2.8rem, 14vw, 4.2rem);
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .cell:hover:not(:disabled) { background: var(--cell-hover); }
+  .cell:active:not(:disabled) { transform: scale(0.95); }
+  .cell:disabled { cursor: default; }
+  .cell.x { color: var(--x); }
+  .cell.o { color: var(--o); }
+  .cell.placed { animation: pop 0.25s ease-out; }
+  .cell.win {
+    background: var(--win);
+    color: var(--bg);
+    animation: pulse 0.6s ease-in-out 2;
+  }
+  @keyframes pop {
+    from { transform: scale(0.4); opacity: 0; }
+    to   { transform: scale(1); opacity: 1; }
+  }
+  @keyframes pulse {
+    50% { transform: scale(1.08); }
+  }
+
+  .actions { display: flex; gap: 10px; }
+  .actions button {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    border-radius: 12px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+  #newRound { background: var(--x); color: var(--bg); }
+  #newRound:hover { filter: brightness(1.1); }
+  #resetScore { background: var(--panel); color: var(--text); }
+  #resetScore:hover { background: var(--cell-hover); }
+</style>
+</head>
+<body>
+  <div class="game">
+    <h1><span class="x">X</span><span class="o">O</span><span class="x">X</span><span class="o">O</span></h1>
+
+    <div class="modes">
+      <button id="modePvp" class="active">2 Players</button>
+      <button id="modeCpu">vs Computer</button>
+    </div>
+
+    <div class="scores">
+      <div class="score px" id="scoreBoxX">
+        <div class="label" id="labelX">Player X</div>
+        <div class="value" id="scoreX">0</div>
+      </div>
+      <div class="score">
+        <div class="label">Draws</div>
+        <div class="value" id="scoreD">0</div>
+      </div>
+      <div class="score po" id="scoreBoxO">
+        <div class="label" id="labelO">Player O</div>
+        <div class="value" id="scoreO">0</div>
+      </div>
+    </div>
+
+    <div class="status" id="status"></div>
+
+    <div class="board" id="board"></div>
+
+    <div class="actions">
+      <button id="newRound">New Round</button>
+      <button id="resetScore">Reset Score</button>
+    </div>
+  </div>
+
+<script>
+  const LINES = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  const boardEl  = document.getElementById("board");
+  const statusEl = document.getElementById("status");
+  const scoreEls = {
+    X: document.getElementById("scoreX"),
+    O: document.getElementById("scoreO"),
+    D: document.getElementById("scoreD")
+  };
+
+  let board, current, gameOver;
+  let vsCpu = false;
+  let starter = "X";               // who starts the round (alternates)
+  const scores = { X: 0, O: 0, D: 0 };
+
+  // Build the 9 cells once
+  const cells = [];
+  for (let i = 0; i < 9; i++) {
+    const btn = document.createElement("button");
+    btn.className = "cell";
+    btn.setAttribute("aria-label", "Cell " + (i + 1));
+    btn.addEventListener("click", () => handleMove(i));
+    boardEl.appendChild(btn);
+    cells.push(btn);
+  }
+
+  function newRound() {
+    board = Array(9).fill(null);
+    current = starter;
+    gameOver = false;
+    cells.forEach(c => {
+      c.textContent = "";
+      c.className = "cell";
+      c.disabled = false;
+    });
+    updateStatus();
+    if (vsCpu && current === "O") cpuTurn();
+  }
+
+  function handleMove(i) {
+    if (gameOver || board[i]) return;
+    if (vsCpu && current === "O") return;   // wait for computer
+    place(i);
+    if (!gameOver && vsCpu) cpuTurn();
+  }
+
+  function place(i) {
+    board[i] = current;
+    const c = cells[i];
+    c.textContent = current;
+    c.classList.add(current.toLowerCase(), "placed");
+    c.disabled = true;
+
+    const win = findWinner(board);
+    if (win) return endGame(win.player, win.line);
+    if (board.every(Boolean)) return endGame(null);
+
+    current = current === "X" ? "O" : "X";
+    updateStatus();
+  }
+
+  function endGame(winner, line) {
+    gameOver = true;
+    cells.forEach(c => c.disabled = true);
+    if (winner) {
+      line.forEach(i => cells[i].classList.add("win"));
+      scores[winner]++;
+      statusEl.textContent = (vsCpu && winner === "O")
+        ? "Computer wins! 🤖"
+        : (vsCpu ? "You win! 🎉" : `Player ${winner} wins! 🎉`);
+    } else {
+      scores.D++;
+      statusEl.textContent = "It's a draw 🤝";
+    }
+    renderScores();
+    starter = starter === "X" ? "O" : "X";  // alternate first move
+    document.getElementById("scoreBoxX").classList.remove("turn-x");
+    document.getElementById("scoreBoxO").classList.remove("turn-o");
+  }
+
+  function updateStatus() {
+    if (vsCpu) {
+      statusEl.textContent = current === "X" ? "Your turn (X)" : "Computer is thinking…";
+    } else {
+      statusEl.textContent = `Player ${current}'s turn`;
+    }
+    document.getElementById("scoreBoxX").classList.toggle("turn-x", current === "X");
+    document.getElementById("scoreBoxO").classList.toggle("turn-o", current === "O");
+  }
+
+  function renderScores() {
+    scoreEls.X.textContent = scores.X;
+    scoreEls.O.textContent = scores.O;
+    scoreEls.D.textContent = scores.D;
+  }
+
+  function findWinner(b) {
+    for (const line of LINES) {
+      const [a, c, d] = line;
+      if (b[a] && b[a] === b[c] && b[a] === b[d]) return { player: b[a], line };
+    }
+    return null;
+  }
+
+  // ---------- Computer (minimax – unbeatable, with a little randomness) ----------
+  function cpuTurn() {
+    setTimeout(() => {
+      if (gameOver) return;
+      place(bestMove());
+    }, 450);
+  }
+
+  function bestMove() {
+    // First move on empty board: pick randomly so games feel different
+    if (board.every(v => !v)) {
+      const opts = [0, 2, 4, 6, 8];
+      return opts[Math.floor(Math.random() * opts.length)];
+    }
+    let bestScore = -Infinity, moves = [];
+    for (let i = 0; i < 9; i++) {
+      if (board[i]) continue;
+      board[i] = "O";
+      const s = minimax(board, 0, false);
+      board[i] = null;
+      if (s > bestScore) { bestScore = s; moves = [i]; }
+      else if (s === bestScore) moves.push(i);
+    }
+    return moves[Math.floor(Math.random() * moves.length)];
+  }
+
+  function minimax(b, depth, isMax) {
+    const w = findWinner(b);
+    if (w) return w.player === "O" ? 10 - depth : depth - 10;
+    if (b.every(Boolean)) return 0;
+
+    let best = isMax ? -Infinity : Infinity;
+    for (let i = 0; i < 9; i++) {
+      if (b[i]) continue;
+      b[i] = isMax ? "O" : "X";
+      const s = minimax(b, depth + 1, !isMax);
+      b[i] = null;
+      best = isMax ? Math.max(best, s) : Math.min(best, s);
+    }
+    return best;
+  }
+
+  // ---------- Mode + buttons ----------
+  function setMode(cpu) {
+    vsCpu = cpu;
+    document.getElementById("modePvp").classList.toggle("active", !cpu);
+    document.getElementById("modeCpu").classList.toggle("active", cpu);
+    document.getElementById("labelX").textContent = cpu ? "You (X)" : "Player X";
+    document.getElementById("labelO").textContent = cpu ? "Computer" : "Player O";
+    resetScores();
+  }
+
+  function resetScores() {
+    scores.X = scores.O = scores.D = 0;
+    starter = "X";
+    renderScores();
+    newRound();
+  }
+
+  document.getElementById("modePvp").addEventListener("click", () => setMode(false));
+  document.getElementById("modeCpu").addEventListener("click", () => setMode(true));
+  document.getElementById("newRound").addEventListener("click", newRound);
+  document.getElementById("resetScore").addEventListener("click", resetScores);
+
+  newRound();
+</script>
+</body>
+</html>
